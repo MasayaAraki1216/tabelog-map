@@ -275,7 +275,7 @@ async function openData(b,pw){const b64=x=>Uint8Array.from(atob(x),c=>c.charCode
   return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
 function gate(){return fetch('data.enc.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(b=>new Promise(res=>{
   const tryPw=(pw,quiet)=>openData(b,pw).then(j=>{store('dp',pw);res(j)},()=>{if(quiet)ask();else $('dpmsg').textContent='合言葉が違います'});
-  const ask=()=>{$('load').innerHTML='<div style="max-width:280px;margin:auto;text-align:center"><p>合言葉を入れてください</p><input id="dp" type="password" autocomplete="off" style="font-size:16px;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px"><button id="dpbtn" style="margin-top:8px;font-size:16px;padding:6px 16px">開く</button><p id="dpmsg"></p></div>';
+  const ask=()=>{$('load').innerHTML='<div style="max-width:280px;margin:auto;text-align:center"><p>合言葉を入れてください</p><input id="dp" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" lang="ja" style="font-size:16px;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px"><button id="dpbtn" style="margin-top:8px;font-size:16px;padding:6px 16px">開く</button><p id="dpmsg"></p></div>';
     $('dpbtn').onclick=()=>{$('dpmsg').textContent='確かめています…';tryPw($('dp').value)};$('dp').onkeydown=e=>{if(e.key==='Enter')$('dpbtn').click()};$('dp').focus()};
   const sv=load('dp','');sv?tryPw(sv,true):ask()}))}
 gate().then(j=>{D=j;HOL=new Set(j.holidays);
