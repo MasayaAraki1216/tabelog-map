@@ -15,7 +15,7 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
 #map{position:fixed;inset:0}
 .bar{position:fixed;z-index:1000;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px}
-.bar input{flex:1;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 2px 8px #0002}
+.bar input{flex:1;min-width:0;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 2px 8px #0002}
 button{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 2px 8px #0002;cursor:pointer;white-space:nowrap}
 button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .chips{position:fixed;z-index:1000;left:max(10px,env(safe-area-inset-left));right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
@@ -74,7 +74,7 @@ details.drawer .inner{padding:0 0 10px;display:flex;flex-direction:column;gap:8p
 <body>
 <div class="load" id="load">データを読み込んでいます…</div>
 <div id="map"></div>
-<div class="bar"><input id="q" type="search" placeholder="店名・駅・ジャンルで探す" autocomplete="off"><button id="fbtn">メニュー</button></div>
+<div class="bar"><input id="q" type="search" placeholder="店名・駅・ジャンルで探す" autocomplete="off"><button id="fbtn" style="padding:0 10px">メニュー</button><button id="hbtn" style="padding:0 10px">使い方</button></div>
 <div class="chips" id="chips"></div>
 <div class="count" id="count"></div>
 <div class="legend" id="legend"><span><i style="background:#7a0019"></i>4.0〜</span><span><i style="background:#c8102e"></i>3.7〜</span><span><i style="background:#ef6c00"></i>3.5〜</span><span><i style="background:#f2a900"></i>3.3〜</span><span><i style="background:#8aa1b1"></i>〜3.3</span><span id="lgcoll" hidden><i style="background:#c8102e;border-color:#f5c518"></i>コレクション</span><span><i class="soon" style="background:#c8102e"></i>L.O.（なければ閉店）まで1時間以内</span><span><i class="off" style="background:#c8102e"></i>営業時間外</span><span><i class="unk" style="background:#c8102e"></i>営業時間不明</span></div>
@@ -100,6 +100,24 @@ details.drawer .inner{padding:0 0 10px;display:flex;flex-direction:column;gap:8p
   <div class="row" id="unlockedrow" hidden><span class="meta">コレクションを表示しています（この端末に合言葉を記憶）</span><button id="lockbtn">ロックする</button></div>
   <div class="row meta" id="upd"></div>
 </div>
+<div class="sheet" id="hsheet"><h2><span>使い方</span><button id="hclose">閉じる</button></h2><div style="padding:0 4px 16px;line-height:1.7;font-size:14px">
+<h3>地図</h3><ul>
+<li>ピンの色は食べログの点数です。薄いピンは営業時間外、少し薄いピンはL.O.まで1時間以内、点線のピンは営業時間がわからない店です。</li>
+<li>ピンをタップすると、営業時間、席数、個室、禁煙・喫煙、支払い方法と、予約やGoogleマップへのボタンが出ます。</li>
+<li>右上のボタンで地図の種類を変えられます。現在地ボタンで近くの店を近い順に並べます。</li></ul>
+<h3>検索窓</h3><ul>
+<li>駅名（例：学芸大学）を入れると、その駅の周りに地図が動きます。</li>
+<li>店名やジャンル（例：ラーメン）を入れると、合う店だけが残ります。営業中などの絞り込みで隠れたときは件数で知らせます。</li></ul>
+<h3>メニュー</h3><ul>
+<li>営業状況（いま営業中、曜日と時刻を指定、すべて）、都道府県、ジャンル、人数、お店の条件（ネット予約、個室、貸切、禁煙、支払い、駐車場）、点数で絞り込めます。都道府県とジャンルはいくつでも選べます。</li>
+<li>コレクションは合言葉を入れると使えます。</li></ul>
+<h3>チャットで探す（Claude）</h3><p>日時・場所・人数・ジャンルを1文で頼むと、候補とネット予約の空き、予約フォームへのリンクを出します。</p><ul>
+<li>12/19（土）19時に学芸大学で4人、焼肉を5件</li>
+<li>金曜19時に恵比寿で4人、全席禁煙でネット予約できるイタリアン</li>
+<li>来週水曜19時に丸の内で接待、個室の和食を3件</li>
+<li>学芸大学駅の近くでいま開いている店</li></ul>
+<p>空きの確認にはPCのChromeが開いている必要があります。電話予約だけの店は電話番号を添えて出します。</p>
+<p>営業時間などは食べログの掲載情報で、変わっている場合があります。</p></div></div>
 <div class="sheet" id="lsheet"><h2><span id="ltitle">一覧</span><button id="lclose">閉じる</button></h2><div id="list"></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -197,8 +215,8 @@ function chips(){const c=[];
 }
 $('chips').onclick=()=>open('fsheet');
 
-function open(id){for(const x of ['fsheet','lsheet'])$(x).classList.toggle('show',x===id)}
-$('fbtn').onclick=()=>open('fsheet');$('fclose').onclick=()=>open('');$('lclose').onclick=()=>open('');
+function open(id){for(const x of ['fsheet','lsheet','hsheet'])$(x).classList.toggle('show',x===id)}
+$('fbtn').onclick=()=>open('fsheet');$('fclose').onclick=()=>open('');$('lclose').onclick=()=>open('');$('hbtn').onclick=()=>open('hsheet');$('hclose').onclick=()=>open('');
 function syncForm(){for(const k of ['genre','pref'])$(k+'sum').textContent=F[k].length?(F[k].length>2?F[k].slice(0,2).join('・')+` ほか${F[k].length-2}`:F[k].join('・')):'すべて';for(const b of $('mode').querySelectorAll('button'))b.classList.toggle('on',b.dataset.m===F.mode);
   $('atrow').hidden=F.mode!=='at';$('atday').value=F.day;$('attime').value=F.time;$('unk').checked=F.unk;$('coll').value=F.coll;$('minsc').value=F.minsc;$('ppl').value=F.ppl;for(const b of $('opts').querySelectorAll('button'))b.classList.toggle('on',F.opts.includes(b.dataset.o));$('optsum').textContent=F.opts.length?optNames():'指定なし';for(const k of ['genre','pref'])for(const b of $(k).querySelectorAll('button[data-v]'))b.classList.toggle('on',F[k].includes(b.dataset.v));for(const c of document.querySelectorAll('.catall')){const l=(window.__groups||{})[c.dataset.cat]||[];c.classList.toggle('on',l.length&&l.every(g=>F.genre.includes(g)))}}
 const fit=()=>{if(markers.length)map.fitBounds(L.latLngBounds(markers.map(m=>m.getLatLng())),{padding:[40,40],maxZoom:14})};
