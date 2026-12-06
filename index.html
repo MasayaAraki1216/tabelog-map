@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>食べログ保存マップ</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/MarkerCluster.Default.min.css">
+<style>
+:root{--bg:#fff;--ink:#1b1b1b;--sub:#666;--line:#e3e3e3;--acc:#c8102e;--open:#1a7f37;--card:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#16181b;--ink:#eee;--sub:#aaa;--line:#33373c;--card:#1f2226}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+#map{position:fixed;inset:0}
+.bar{position:fixed;z-index:1000;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px}
+.bar input{flex:1;font-size:16px;padding:10px 14px;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 2px 8px #0002}
+button{font:inherit;font-size:14px;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);box-shadow:0 2px 8px #0002;cursor:pointer;white-space:nowrap}
+button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.chips{position:fixed;z-index:1000;left:max(10px,env(safe-area-inset-left));right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 54px);display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.chips button{min-height:36px;font-size:13px;padding:0 12px;flex:none}
+.count{position:fixed;z-index:1000;left:max(10px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 10px;font-size:13px;color:var(--sub)}
+.fab{position:fixed;z-index:1000;right:max(10px,env(safe-area-inset-right));display:flex;flex-direction:column;gap:8px;bottom:max(24px,env(safe-area-inset-bottom))}
+.sheet{position:fixed;z-index:1100;left:0;right:0;bottom:0;max-height:78vh;overflow:auto;background:var(--card);color:var(--ink);border-radius:16px 16px 0 0;box-shadow:0 -4px 20px #0004;padding:16px 16px max(16px,env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .2s}
+.sheet.show{transform:none}
+.sheet h2{font-size:17px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.row label{font-size:13px;color:var(--sub);width:100%}
+select,input[type=time]{font-size:16px;min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.seg button{box-shadow:none;min-height:38px}
+.item{padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.item b{font-size:15px}.meta{font-size:13px;color:var(--sub)}
+.st-open{color:var(--open);font-weight:600}.st-closed{color:var(--sub)}.st-unknown{color:#b07a00}
+.st-soon{color:#b45309;font-weight:600}
+.pin{width:40px;height:22px;display:flex;align-items:center;justify-content:center;border-radius:11px;color:#fff;font:700 12px/1 -apple-system,system-ui,sans-serif;border:2px solid #fff;box-shadow:0 1px 4px #0007;font-variant-numeric:tabular-nums}
+.pin.col{border-color:#f5c518;box-shadow:0 0 0 2px #f5c51888,0 1px 4px #0007}
+.pin.soon,.legend i.soon{opacity:.7}
+.pin.off,.legend i.off{opacity:.42;filter:saturate(.6)}
+.pin.unk,.legend i.unk{border-style:dashed;border-color:#222}
+.cl{display:flex;align-items:center;justify-content:center;border-radius:50%;background:#1f2933e6;color:#fff;font:700 13px/1 -apple-system,system-ui,sans-serif;border:3px solid #fffc;box-shadow:0 1px 5px #0006}
+.lbl{background:#fffffff0;border:0;border-radius:6px;box-shadow:0 1px 3px #0005;font-size:12px;font-weight:600;color:#111;padding:2px 6px;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbl::before{display:none}
+.lbl.soon{opacity:.55}
+.legend{position:fixed;z-index:1000;left:max(10px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 32px);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:11px;color:var(--sub);display:flex;flex-wrap:wrap;gap:4px 8px;max-width:calc(100vw - 110px)}
+details.cat{width:100%;border-top:1px solid var(--line)}
+details.cat summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:14px}
+details.cat summary::-webkit-details-marker{display:none}
+details.cat summary span::before{content:'▸ ';color:var(--sub)}details.cat[open] summary span::before{content:'▾ '}
+.catall{margin-left:auto;min-height:32px;font-size:12px;padding:0 10px;box-shadow:none}.catall.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+#genre{display:block;max-height:none}
+#genre .multi{max-height:none;padding:0 0 10px}
+.multi{display:flex;flex-wrap:wrap;gap:6px;max-height:180px;overflow:auto;width:100%;padding:2px}
+.multi button{min-height:34px;font-size:13px;padding:0 10px;box-shadow:none;border-radius:17px}
+.clr{min-height:28px;font-size:12px;padding:0 10px;margin-left:8px;box-shadow:none}
+.legend i{display:inline-block;width:18px;height:12px;border-radius:6px;vertical-align:-2px;margin-right:3px;border:2px solid #fff;box-shadow:0 0 0 1px #0003}
+.leaflet-top.leaflet-left{top:calc(max(10px,env(safe-area-inset-top)) + 100px)}
+.legend{background:#fffffff2!important;color:#333!important;border-color:#ddd!important}
+details.drawer{width:100%;border:1px solid var(--line);border-radius:10px;padding:0 10px}
+details.drawer>summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:14px}
+details.drawer>summary::-webkit-details-marker{display:none}
+details.drawer>summary::after{content:'▾';margin-left:auto;color:var(--sub)}
+details.drawer[open]>summary::after{content:'▴'}
+details.drawer>summary b{font-weight:600}
+details.drawer>summary span{color:var(--acc);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+details.drawer .inner{padding:0 0 10px;display:flex;flex-direction:column;gap:8px}
+#map:not(.z16) .lbl{display:none}
+.pop b{font-size:15px}.pop .h{font-size:12px;color:#555;margin-top:4px;max-height:120px;overflow:auto}
+.pop a{display:inline-block;margin:8px 8px 0 0;padding:6px 10px;border-radius:14px;background:#f1f1f1;color:#222;text-decoration:none;font-size:13px}
+.load{position:fixed;inset:0;display:grid;place-items:center;z-index:2000;background:var(--bg);font-size:15px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="load" id="load">データを読み込んでいます…</div>
+<div id="map"></div>
+<div class="bar"><input id="q" type="search" placeholder="店名・駅・ジャンルで探す" autocomplete="off"><button id="fbtn">メニュー</button></div>
+<div class="chips" id="chips"></div>
+<div class="count" id="count"></div>
+<div class="legend" id="legend"><span><i style="background:#7a0019"></i>4.0〜</span><span><i style="background:#c8102e"></i>3.7〜</span><span><i style="background:#ef6c00"></i>3.5〜</span><span><i style="background:#f2a900"></i>3.3〜</span><span><i style="background:#8aa1b1"></i>〜3.3</span><span id="lgcoll" hidden><i style="background:#c8102e;border-color:#f5c518"></i>コレクション</span><span><i class="soon" style="background:#c8102e"></i>L.O.（なければ閉店）まで1時間以内</span><span><i class="off" style="background:#c8102e"></i>営業時間外</span><span><i class="unk" style="background:#c8102e"></i>営業時間不明</span></div>
+<div class="fab"><button id="listbtn">一覧</button><button id="locbtn">現在地</button></div>
+
+<div class="sheet" id="fsheet">
+  <h2>メニュー<button id="fclose">閉じる</button></h2>
+  <div class="row seg" id="mode"><label>営業状況</label>
+    <button data-m="all">すべて</button><button data-m="now">いま営業中</button><button data-m="at">日時を指定</button></div>
+  <div class="row" id="atrow" hidden><select id="atday"></select><input id="attime" type="time" value="19:00"></div>
+  <div class="row"><label><input type="checkbox" id="unk"> 営業時間が不明な店も表示</label></div>
+  <div class="row" id="collrow" hidden><label>コレクション</label><select id="coll"><option value="">すべて</option><option value="-1">コレクションあり</option></select></div>
+  <div class="row"><details class="drawer"><summary><b>都道府県</b><span id="prefsum">すべて</span></summary><div class="inner"><div class="meta">複数選べます<button type="button" class="clr" data-for="pref">選択を解除</button></div><div class="multi" id="pref"></div></div></details></div>
+  <div class="row"><details class="drawer"><summary><b>ジャンル</b><span id="genresum">すべて</span></summary><div class="inner"><div class="meta">複数選べます<button type="button" class="clr" data-for="genre">選択を解除</button></div><input id="gq" type="search" placeholder="ジャンルを探す（例：ラーメン）" autocomplete="off" style="font-size:16px;min-height:40px;padding:4px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:100%"><div class="multi" id="genre"></div></div></details></div>
+  <div class="row"><label>人数（席数か最大予約人数がこの人数以上の店）</label><select id="ppl"><option value="0">指定なし</option><option>2</option><option>4</option><option>6</option><option>8</option><option>10</option><option>15</option><option>20</option><option>30</option><option>50</option></select></div>
+  <div class="row"><details class="drawer"><summary><b>お店の条件</b><span id="optsum">指定なし</span></summary><div class="inner"><div class="meta">選んだ条件をすべて満たす店だけを出します（情報がまだない店は出ません）</div><div class="multi" id="opts">
+    <button type="button" data-o="net">ネット予約可</button><button type="button" data-o="pv">個室あり</button><button type="button" data-o="ks">貸切可</button>
+    <button type="button" data-o="nosmoke">全席禁煙</button><button type="button" data-o="smoke">喫煙できる</button>
+    <button type="button" data-o="card">カード可</button><button type="button" data-o="em">電子マネー可</button><button type="button" data-o="qr">QRコード決済可</button><button type="button" data-o="pk">駐車場あり</button>
+  </div></div></details></div>
+  <div class="row"><label>食べログ点数</label><select id="minsc"><option value="0">指定なし</option><option>3.0</option><option>3.5</option><option>3.6</option><option>3.7</option><option>3.8</option><option>4.0</option></select></div>
+  <div class="row" id="lockrow"><label>合言葉（自分用。入れるとコレクションも表示）</label><input id="pw" type="password" autocomplete="current-password" style="font-size:16px;min-height:40px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);flex:1"><button id="pwbtn">解除</button><span class="meta" id="pwmsg"></span></div>
+  <div class="row" id="unlockedrow" hidden><span class="meta">コレクションを表示しています（この端末に合言葉を記憶）</span><button id="lockbtn">ロックする</button></div>
+  <div class="row meta" id="upd"></div>
+</div>
+<div class="sheet" id="lsheet"><h2><span id="ltitle">一覧</span><button id="lclose">閉じる</button></h2><div id="list"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.markercluster/1.5.3/leaflet.markercluster.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DAYS='月火水木金土日';
+const store=(k,v)=>{try{v===undefined?0:localStorage.setItem('tm_'+k,JSON.stringify(v))}catch(e){}};
+const load=(k,d)=>{try{const v=localStorage.getItem('tm_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+let D,HOL,markers=[],cluster,me=null;
+const F=Object.assign({mode:'now',day:(new Date().getDay()+6)%7,time:'19:00',unk:false,coll:'',minsc:'0',genre:[],pref:[],ppl:'0',opts:[]},load('f',{}));
+if(!Array.isArray(F.opts))F.opts=[];
+for(const k of ['genre','pref'])F[k]=Array.isArray(F[k])?F[k]:F[k]?[F[k]]:[];
+F.q='';
+
+const map=L.map('map',{zoomControl:false,preferCanvas:true}).setView(load('view',[35.69,139.75]),load('zoom',12));
+const GSI='<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル（国土地理院）</a>';
+const BASES={'淡色地図':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,attribution:GSI}),
+  '標準地図':L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',{maxZoom:19,maxNativeZoom:18,attribution:GSI}),
+  'OpenStreetMap':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'})};
+(BASES[load('base','淡色地図')]||BASES['淡色地図']).addTo(map);
+L.control.layers(BASES,null,{position:'topleft'}).addTo(map);
+map.on('baselayerchange',e=>store('base',e.name));
+const zcls=()=>$('map').classList.toggle('z16',map.getZoom()>=16);
+map.on('zoomend',zcls);map.on('moveend',()=>{store('view',[map.getCenter().lat,map.getCenter().lng]);store('zoom',map.getZoom());count()});zcls();
+
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function ivs(s,d){const di=(d.getDay()+6)%7;if(HOL.has(ymd(d))&&s.hl)return s.hl;return s.w?s.w[di]:null}
+const hm=m=>{m%=1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')};
+function status(s,d){ // {k:'open'|'closed'|'unknown', until}
+  if(!s.w)return{k:'unknown'};const m=d.getHours()*60+d.getMinutes();
+  const prev=new Date(d);prev.setDate(d.getDate()-1);
+  for(const[a,b,lo,u]of ivs(s,prev)||[])if(b>1440&&m<b-1440)return u?{k:'open',ne:1,left:9999}:{k:'open',until:b-1440,lo:lo!=null?lo-1440:null,left:(lo!=null?lo:b)-1440-m};
+  const t=ivs(s,d);if(t==null)return{k:'unknown'};
+  for(const[a,b,lo,u]of t)if(a<=m&&m<b)return u?{k:'open',ne:1,left:9999}:{k:'open',until:b,lo:lo!=null?lo:null,left:(lo!=null?lo:b)-m};
+  return{k:'closed'};
+}
+function when(){if(F.mode!=='at')return new Date();const d=new Date();const diff=(F.day-(d.getDay()+6)%7+7)%7;d.setDate(d.getDate()+diff);const[h,mi]=F.time.split(':');d.setHours(+h,+mi,0,0);return d}
+const color=s=>s==null?'#999':s>=4?'#7a0019':s>=3.7?'#c8102e':s>=3.5?'#ef6c00':s>=3.3?'#f2a900':'#8aa1b1';
+const soon=st=>st.k==='open'&&st.left<=60;
+const icon=(s,st)=>L.divIcon({className:'',html:`<div class="pin${s.c.length?' col':''}${soon(st)?' soon':''}${st.k==='unknown'?' unk':''}${st.k==='closed'?' off':''}" style="background:${color(s.s)}">${s.s?s.s.toFixed(2):'-'}</div>`,iconSize:[40,22],iconAnchor:[20,11],popupAnchor:[0,-10]});
+const gmap=s=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(s.n+' '+s.a);
+function stText(st){return st.k==='open'&&st.lo!=null&&st.left<=0?`<span class="st-soon">L.O.済み（L.O. ${hm(st.lo)}・閉店 ${hm(st.until)}）</span>`:soon(st)?`<span class="st-soon">${st.lo!=null?'まもなくL.O.（L.O. '+hm(st.lo)+'・あと'+st.left+'分）':'まもなく閉店（'+hm(st.until)+'まで・あと'+st.left+'分）'}</span>`:st.k==='open'&&st.ne?'<span class="st-open">営業中（閉店時刻は不明）</span>':st.k==='open'&&st.lo!=null?`<span class="st-open">営業中（L.O. ${hm(st.lo)}・閉店 ${hm(st.until)}）</span>`:st.k==='open'?`<span class="st-open">営業中${st.until!=null?'（'+hm(st.until)+'まで）':''}</span>`:st.k==='closed'?'<span class="st-closed">営業時間外</span>':'<span class="st-unknown">営業時間不明</span>'}
+function popup(s){const st=status(s,when());
+  return `<div class="pop"><b>${esc(s.n)}</b><br>${s.s?'★'+s.s.toFixed(2)+'　':''}${esc(s.g)}<br><span style="color:#666">${esc(s.st)}</span><br>${stText(st)}${F.mode==='at'?'（'+DAYS[F.day]+' '+esc(F.time)+'時点）':''}
+  ${s.c.length?`<br>コレクション：${s.c.map(i=>esc(D.collections[i])).join('、')}`:''}
+  <div class="h">${esc(s.ht||'営業時間の情報なし')}</div>${detail(s)}
+  ${s.d&&s.d.net?`<a href="https://tabelog.com${esc(s.u)}" target="_blank" rel="noopener" style="background:#c8102e;color:#fff">食べログでネット予約</a>`:''}<a href="${esc(gmap(s))}" target="_blank" rel="noopener">Googleマップで開く</a><a href="https://tabelog.com${esc(s.u)}" target="_blank" rel="noopener">食べログ</a></div>`}
+function detail(s){const x=s.d;if(!x)return'';const L=[];
+  L.push('予約：'+(x.net?'ネット予約可':'電話')+(x.yk?'（'+esc(x.yk)+'）':'')+(x.tel?' 電話 '+esc(x.tel):''));
+  if(x.seat||x.max)L.push((x.seat?'席数 '+x.seat+'席':'')+(x.max?'　最大予約 '+x.max+'人':''));
+  L.push('個室 '+(x.pv?'あり'+(x.pvt.replace(/^有\s*/,'')?'（'+esc(x.pvt.replace(/^有\s*/,'').replace(/^（|）$/g,''))+'）':''):'なし')+'　貸切 '+(x.ks?'可':'不可'));
+  if(x.sm)L.push('禁煙・喫煙：'+esc(x.sm==='禁煙'?'全席禁煙':x.sm));
+  if(x.pay)L.push('支払い：'+esc(x.pay));
+  if(x.sc)L.push('利用シーン：'+esc(x.sc));
+  return '<div class="h">'+L.join('<br>')+'</div>'}
+const OPTN={net:'ネット予約可',pv:'個室あり',ks:'貸切可',nosmoke:'全席禁煙',smoke:'喫煙できる',card:'カード可',em:'電子マネー可',qr:'QR決済可',pk:'駐車場あり'};
+function optNames(){return F.opts.map(o=>OPTN[o]).join('・')}
+
+function pass(s,d){
+  if(F.q){const q=F.q.toLowerCase();if(!(s.n+' '+s.g+' '+s.st+' '+s.a).toLowerCase().includes(q))return false}
+  if(F.coll==='-1'&&!s.c.length)return false;
+  if(F.coll!==''&&F.coll!=='-1'&&!s.c.includes(+F.coll))return false;
+  if(+F.minsc&&!(s.s>=+F.minsc))return false;
+  if(+F.ppl||F.opts.length){const x=s.d;if(!x)return false;if(+F.ppl&&!(Math.max(x.seat||0,x.max||0)>=+F.ppl))return false;
+    for(const o of F.opts){if(o==='nosmoke'?x.sm!=='禁煙':o==='smoke'?!(x.sm==='喫煙可'||x.sm==='分煙'):!x[o])return false}}
+  if(F.genre.length&&!s.g.split('、').some(g=>F.genre.includes(g)))return false;
+  if(F.pref.length&&!F.pref.includes(s.pf))return false;
+  const st=status(s,d);
+  if(F.mode!=='all'&&(st.k==='closed'||(st.k==='unknown'&&!F.unk)))return false;
+  return st;
+}
+function render(){
+  const d=when();if(cluster)map.removeLayer(cluster);
+  cluster=L.markerClusterGroup({chunkedLoading:true,disableClusteringAtZoom:16,maxClusterRadius:50,showCoverageOnHover:false,spiderfyOnMaxZoom:false,
+    iconCreateFunction:c=>{const n=c.getChildCount(),z=n<10?32:n<100?38:n<1000?46:54;return L.divIcon({className:'',html:`<div class="cl" style="width:${z}px;height:${z}px">${n}</div>`,iconSize:[z,z],iconAnchor:[z/2,z/2]})}});
+  const ms=[];for(const s of D.stores){if(s.la==null)continue;const st=pass(s,d);if(!st)continue;const sn=soon(st);
+    const m=L.marker([s.la,s.lo],{icon:icon(s,st),zIndexOffset:sn?-2000:Math.round((s.s||3)*100)}).bindPopup(()=>popup(s),{maxWidth:280}).bindTooltip(esc(s.n),{permanent:true,direction:'bottom',className:'lbl'+(sn?' soon':''),offset:[0,10]});m.s=s;m.st=st;ms.push(m)}
+  cluster.addLayers(ms);map.addLayer(cluster);markers=ms;count();chips();store('f',{mode:F.mode,day:F.day,time:F.time,unk:F.unk,coll:F.coll,minsc:F.minsc,genre:F.genre,pref:F.pref,ppl:F.ppl,opts:F.opts});
+}
+function count(){const b=map.getBounds();let n=0;for(const m of markers)if(b.contains(m.getLatLng()))n++;
+  $('count').textContent=`表示中 ${n} 件（全 ${markers.length} 件）`}
+function chips(){const c=[];
+  c.push(['mode',F.mode==='all'?'営業状況：すべて':F.mode==='now'?`いま（${hm(new Date().getHours()*60+new Date().getMinutes())}）営業中`:`${DAYS[F.day]}曜 ${F.time} に営業`]);
+  if(F.coll&&UNLOCK)c.push(['coll',F.coll==='-1'?'コレクションあり':D.collections[+F.coll]]);
+  const short=a=>a.length>3?a.slice(0,3).join('・')+` ほか${a.length-3}`:a.join('・');
+  if(F.pref.length)c.push(['pref',short(F.pref)]);
+  if(F.genre.length){const G=window.__groups||{},full=Object.keys(G).filter(n=>G[n].length&&G[n].every(g=>F.genre.includes(g))),rest=F.genre.filter(g=>!full.some(n=>G[n].includes(g)));c.push(['genre',short([...full,...rest])])}
+  if(+F.minsc)c.push(['minsc','★'+F.minsc+'以上']);
+  if(+F.ppl)c.push(['ppl',F.ppl+'人以上']);
+  if(F.opts.length)c.push(['opts',optNames()]);
+  $('chips').innerHTML=c.map(([k,t])=>`<button class="on" data-k="${k}">${esc(t)}</button>`).join('');
+}
+$('chips').onclick=()=>open('fsheet');
+
+function open(id){for(const x of ['fsheet','lsheet'])$(x).classList.toggle('show',x===id)}
+$('fbtn').onclick=()=>open('fsheet');$('fclose').onclick=()=>open('');$('lclose').onclick=()=>open('');
+function syncForm(){for(const k of ['genre','pref'])$(k+'sum').textContent=F[k].length?(F[k].length>2?F[k].slice(0,2).join('・')+` ほか${F[k].length-2}`:F[k].join('・')):'すべて';for(const b of $('mode').querySelectorAll('button'))b.classList.toggle('on',b.dataset.m===F.mode);
+  $('atrow').hidden=F.mode!=='at';$('atday').value=F.day;$('attime').value=F.time;$('unk').checked=F.unk;$('coll').value=F.coll;$('minsc').value=F.minsc;$('ppl').value=F.ppl;for(const b of $('opts').querySelectorAll('button'))b.classList.toggle('on',F.opts.includes(b.dataset.o));$('optsum').textContent=F.opts.length?optNames():'指定なし';for(const k of ['genre','pref'])for(const b of $(k).querySelectorAll('button[data-v]'))b.classList.toggle('on',F[k].includes(b.dataset.v));for(const c of document.querySelectorAll('.catall')){const l=(window.__groups||{})[c.dataset.cat]||[];c.classList.toggle('on',l.length&&l.every(g=>F.genre.includes(g)))}}
+const fit=()=>{if(markers.length)map.fitBounds(L.latLngBounds(markers.map(m=>m.getLatLng())),{padding:[40,40],maxZoom:14})};
+$('genre').addEventListener('click',e=>{const c=e.target.closest('.catall');if(!c)return;e.preventDefault();e.stopImmediatePropagation();const l=window.__groups[c.dataset.cat]||[];
+  const all=l.every(g=>F.genre.includes(g));F.genre=all?F.genre.filter(g=>!l.includes(g)):[...new Set([...F.genre,...l])];syncForm();render()},true);
+for(const k of ['genre','pref'])$(k).onclick=e=>{const b=e.target.closest('button[data-v]');if(!b)return;const v=b.dataset.v,a=F[k];
+  const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1);b.classList.toggle('on',i<0);$(k+'sum').textContent=F[k].length?(F[k].length>2?F[k].slice(0,2).join('・')+` ほか${F[k].length-2}`:F[k].join('・')):'すべて';syncForm();render();if(k==='pref'&&F.pref.length)fit()};
+for(const b of document.querySelectorAll('.clr'))b.onclick=()=>{F[b.dataset.for]=[];syncForm();render()};
+$('gq').oninput=e=>{const q=e.target.value.trim();for(const b of $('genre').querySelectorAll('button[data-v]'))b.hidden=!!q&&!b.dataset.v.includes(q);
+  for(const d of $('genre').querySelectorAll('details.cat')){const any=[...d.querySelectorAll('button[data-v]')].some(b=>!b.hidden);d.hidden=!!q&&!any;d.open=!!q&&any}};
+$('mode').onclick=e=>{const m=e.target.dataset.m;if(!m)return;if(m==='at'&&F.mode!=='at'){const n=new Date();F.day=(n.getDay()+6)%7;F.time=hm(n.getHours()*60+n.getMinutes())}F.mode=m;syncForm();render()};
+$('atday').onchange=e=>{F.day=+e.target.value;render()};$('attime').onchange=e=>{F.time=e.target.value||'19:00';render()};
+$('unk').onchange=e=>{F.unk=e.target.checked;render()};$('coll').onchange=e=>{F.coll=e.target.value;render()};$('ppl').onchange=e=>{F.ppl=e.target.value;render()};
+$('opts').onclick=e=>{const b=e.target.closest('button[data-o]');if(!b)return;const o=b.dataset.o,i=F.opts.indexOf(o);i<0?F.opts.push(o):F.opts.splice(i,1);syncForm();render()};
+$('minsc').onchange=e=>{F.minsc=e.target.value;render()};
+let qt;const qgo=()=>{const raw=$('q').value.trim(),sq=raw.replace(/駅$/,'');
+  const sts=sq?D.stores.filter(s=>s.st===sq&&s.la!=null):[];
+  if(sts.length){const md=a=>{a=a.slice().sort((x,y)=>x-y);return a[a.length>>1]};F.q='';render();
+    map.setView([md(sts.map(s=>s.la)),md(sts.map(s=>s.lo))],16);return}
+  F.q=raw;render();if(!F.q)return;
+  if(markers.length)fit();
+  else{const n=D.stores.filter(s=>(s.n+' '+s.g+' '+s.st+' '+s.a).toLowerCase().includes(F.q.toLowerCase())).length;$('count').textContent=n?`「${F.q}」は ${n} 件ありますが、いまの絞り込み（営業中など）で隠れています`:`「${F.q}」に合う店はありません`}};
+$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(qgo,500)};
+$('q').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){clearTimeout(qt);qgo();e.target.blur()}};
+
+const dist=(a,b)=>{const R=6371,r=Math.PI/180,dl=(b.lat-a.lat)*r,dn=(b.lng-a.lng)*r;const x=Math.sin(dl/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
+$('listbtn').onclick=()=>{const c=me||map.getCenter(),b=map.getBounds(),d=when();
+  const arr=markers.filter(m=>b.contains(m.getLatLng())).map(m=>{const st=status(m.s,d);return[dist(c,m.getLatLng()),m,st,soon(st)?1:st.k==='open'?0:2]}).sort((x,y)=>x[3]-y[3]||x[0]-y[0]).slice(0,150);
+  $('ltitle').textContent=`${me?'現在地':'地図の中心'}から近い順（${arr.length}件）`;
+  $('list').innerHTML=arr.length?arr.map(([km,m,st],i)=>{const s=m.s;return `<div class="item" data-i="${i}"${soon(st)?' style="opacity:.6"':''}><b>${esc(s.n)}</b> ${s.s?'★'+s.s.toFixed(2):''}<div class="meta">${km<1?Math.round(km*1000)+'m':km.toFixed(1)+'km'}・${esc(s.g)}・${stText(st)}</div></div>`}).join(''):'<p class="meta">この範囲に条件に合う店はありません。地図を動かすか、条件をゆるめてください。</p>';
+  $('list').onclick=e=>{const it=e.target.closest('.item');if(!it)return;const m=arr[+it.dataset.i][1];open('');cluster.zoomToShowLayer(m,()=>m.openPopup())};
+  open('lsheet')};
+let meMark;$('locbtn').onclick=()=>{if(!navigator.geolocation){alertBox('この端末では現在地を取得できません');return}
+  $('locbtn').textContent='取得中…';navigator.geolocation.getCurrentPosition(p=>{me=L.latLng(p.coords.latitude,p.coords.longitude);
+    if(meMark)meMark.remove();meMark=L.circleMarker(me,{radius:8,color:'#fff',weight:3,fillColor:'#1a73e8',fillOpacity:1}).addTo(map);map.setView(me,16);$('locbtn').textContent='現在地'},
+    ()=>{$('locbtn').textContent='現在地';alertBox('現在地を取得できませんでした。ブラウザの位置情報の許可を確かめてください。')},{enableHighAccuracy:true,timeout:10000})};
+function alertBox(t){$('count').textContent=t}
+
+const CATS=[
+['居酒屋・バー','居酒屋 立ち飲み ダイニングバー バー ワインバー 日本酒バー ビアバー バル 肉バル 焼酎バー パブ ビアホール ビアガーデン スポーツバー オイスターバー'],
+['和食','日本料理 食堂 郷土料理 沖縄料理 料理旅館 豆腐料理 釜飯 麦とろ お茶漬け おにぎり 弁当 天ぷら とんかつ 牛カツ 串揚げ 揚げ物 からあげ コロッケ 丼 かつ丼 天丼 親子丼 牛丼 豚丼 うなぎ あなご どじょう'],
+['寿司・海鮮','寿司 回転寿司 立ち食い寿司 いなり寿司 棒寿司 海鮮 海鮮丼 シーフード かに ふぐ あんこう くじら料理 すっぽん かき'],
+['焼肉・肉・焼き鳥','焼肉 ホルモン 牛タン ステーキ 鉄板焼き 牛料理 豚料理 肉料理 馬肉料理 ジンギスカン ジビエ料理 焼き鳥 鳥料理 串焼き もつ焼き 手羽先 ろばた焼き バーベキュー'],
+['鍋・しゃぶしゃぶ','鍋 しゃぶしゃぶ 豚しゃぶ すき焼き もつ鍋 水炊き ちゃんこ鍋 おでん 火鍋 うどんすき'],
+['ラーメン・麺','ラーメン つけ麺 担々麺 汁なし担々麺 油そば・まぜそば 台湾まぜそば 冷麺 ちゃんぽん 刀削麺 麺類 そば 立ち食いそば うどん カレーうどん 沖縄そば 焼きそば'],
+['お好み焼き・粉もの','お好み焼き もんじゃ焼き たこ焼き 明石焼き'],
+['中華','中華料理 四川料理 台湾料理 飲茶・点心 餃子 小籠包 肉まん 中華粥 中華菓子'],
+['カレー・アジア・エスニック','カレー インドカレー スープカレー インド料理 ネパール料理 スリランカ料理 パキスタン料理 南アジア料理 韓国料理 タイ料理 ベトナム料理 バインミー シンガポール料理 インドネシア料理 東南アジア料理 アジア・エスニック 薬膳 中東料理 トルコ料理 ケバブ アフリカ料理'],
+['洋食・西洋料理','洋食 ハンバーグ オムライス イタリアン パスタ ピザ フレンチ ビストロ イノベーティブ スペイン料理 ヨーロッパ料理 ドイツ料理 ロシア料理 ポルトガル料理 ギリシャ料理 チーズ料理 レストラン オーベルジュ アメリカ料理 ハンバーガー ホットドッグ カリフォルニア料理 ハワイ料理 メキシコ料理 タコス 中南米料理 ペルー料理'],
+['カフェ・スイーツ・パン','カフェ 喫茶店 コーヒースタンド ティースタンド ジューススタンド パン サンドイッチ ベーグル ケーキ スイーツ 洋菓子 和菓子 甘味処 かき氷 ジェラート・アイスクリーム ソフトクリーム クレープ・ガレット パンケーキ フルーツパーラー チョコレート ドーナツ プリン マカロン シュークリーム カステラ バームクーヘン 大福 どら焼き たい焼き・大判焼き 焼き芋・大学芋 せんべい'],
+].map(([n,g])=>[n,g.split(' ')]);
+let UNLOCK=false;
+const b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+async function unlock(pw,quiet){
+  try{const b=await fetch('coll.enc.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()});
+    const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+    const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(b.salt),iterations:b.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+    const map=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(b.iv)},key,b64(b.ct))));
+    const names=[];for(const v of Object.values(map))for(const n of v)if(!names.includes(n))names.push(n);
+    D.collections=names;for(const s of D.stores)s.c=(map[s.i]||[]).map(n=>names.indexOf(n));
+    $('coll').innerHTML='<option value="">すべて</option><option value="-1">コレクションあり</option>'+names.map((c,i)=>`<option value="${i}">${esc(c)}</option>`).join('');
+    UNLOCK=true;store('pw',pw);$('collrow').hidden=$('lgcoll').hidden=$('unlockedrow').hidden=false;$('lockrow').hidden=true;$('pw').value='';syncForm();render();return true;
+  }catch(e){if(!quiet)$('pwmsg').textContent='合言葉が違うか、データを読み込めませんでした';else store('pw','');return false}
+}
+$('pwbtn').onclick=()=>{$('pwmsg').textContent='確認中…';unlock($('pw').value).then(ok=>{if(ok)$('pwmsg').textContent=''})};
+$('pw').onkeydown=e=>{if(e.key==='Enter')$('pwbtn').click()};
+$('lockbtn').onclick=()=>{try{localStorage.removeItem('tm_pw')}catch(e){}UNLOCK=false;F.coll='';D.collections=[];for(const s of D.stores)s.c=[];
+  $('collrow').hidden=$('lgcoll').hidden=$('unlockedrow').hidden=true;$('lockrow').hidden=false;syncForm();render()};
+$('atday').innerHTML=[...DAYS].map((c,i)=>`<option value="${i}">${c}曜日</option>`).join('');
+async function openData(b,pw){const b64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(b.salt),iterations:b.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  const buf=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(b.iv)},key,b64(b.ct));
+  return JSON.parse(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
+function gate(){return fetch('data.enc.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(b=>new Promise(res=>{
+  const tryPw=(pw,quiet)=>openData(b,pw).then(j=>{store('dp',pw);res(j)},()=>{if(quiet)ask();else $('dpmsg').textContent='合言葉が違います'});
+  const ask=()=>{$('load').innerHTML='<div style="max-width:280px;margin:auto;text-align:center"><p>合言葉を入れてください</p><input id="dp" type="password" autocomplete="off" style="font-size:16px;width:100%;padding:8px;border:1px solid var(--line);border-radius:8px"><button id="dpbtn" style="margin-top:8px;font-size:16px;padding:6px 16px">開く</button><p id="dpmsg"></p></div>';
+    $('dpbtn').onclick=()=>{$('dpmsg').textContent='確かめています…';tryPw($('dp').value)};$('dp').onkeydown=e=>{if(e.key==='Enter')$('dpbtn').click()};$('dp').focus()};
+  const sv=load('dp','');sv?tryPw(sv,true):ask()}))}
+gate().then(j=>{D=j;HOL=new Set(j.holidays);
+  for(const s of j.stores)s.c=[];j.collections=[];
+  const PREFS='北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
+  const pc={};for(const s of j.stores){s.pf=PREFS.find(x=>s.a.startsWith(x))||'その他（海外など）';pc[s.pf]=(pc[s.pf]||0)+1}
+  $('pref').innerHTML=[...PREFS,'その他（海外など）'].filter(x=>pc[x]).map(x=>`<button type="button" data-v="${esc(x)}">${esc(x)}（${pc[x]}）</button>`).join('');
+  F.pref=F.pref.filter(x=>pc[x]);
+  const gc={};for(const s of j.stores)for(const g of s.g.split('、'))if(g)gc[g]=(gc[g]||0)+1;
+  const used=new Set(),groups=CATS.map(([n,gs])=>{const l=gs.filter(g=>gc[g]&&!used.has(g));l.forEach(g=>used.add(g));return[n,l]});
+  groups.push(['その他',Object.keys(gc).filter(g=>!used.has(g))]);
+  $('genre').innerHTML=groups.filter(([n,l])=>l.length).map(([n,l])=>{const tot=new Set(j.stores.filter(s=>s.g.split('、').some(g=>l.includes(g))).map(s=>s.i)).size;
+    return `<details class="cat"><summary><span>${esc(n)}（${tot}）</span><button type="button" class="catall" data-cat="${esc(n)}">まとめて選ぶ</button></summary><div class="multi">${l.sort((a,b)=>gc[b]-gc[a]).map(g=>`<button type="button" data-v="${esc(g)}">${esc(g)}（${gc[g]}）</button>`).join('')}</div></details>`}).join('');
+  window.__groups=Object.fromEntries(groups);
+  F.genre=F.genre.filter(x=>gc[x]);const keepColl=F.coll;F.coll='';
+  const nogeo=j.stores.filter(s=>s.la==null).length;
+  $('upd').textContent=`データ更新日：${j.updated}　全${j.stores.length}件${nogeo?`（位置不明 ${nogeo}件は地図に出ません）`:''}。営業時間は食べログの掲載情報で、変わっている場合があります。`;
+  syncForm();render();$('load').remove();
+  const saved=load('pw','');if(saved)unlock(saved,true).then(ok=>{if(ok&&keepColl!==''&&(keepColl==='-1'||D.collections[+keepColl])){F.coll=keepColl;syncForm();render()}});setInterval(()=>{if(F.mode==='now')chips()},60*1000);setInterval(()=>{if(F.mode==='now')render()},5*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&F.mode==='now')render()});
+}).catch(e=>{$('load').textContent='データを読み込めませんでした（'+e.message+'）。'});
+}
+</script>
+</body>
+</html>
